@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: big-ten-standings-sync
+spec:
+  # Runs at 4:00 AM in the timeZone below. Requires Kubernetes 1.27+ for
+  # spec.timeZone; on older clusters, drop timeZone and set the schedule in UTC.
+  schedule: "0 4 * * *"
+  timeZone: "America/New_York"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: standings-sync
+              image: "<your-registry>/big-ten-standings-sync:latest"
+              env:
+                - name: SPREADSHEET_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: big-ten-standings-secrets
+                      key: spreadsheet-id
+                - name: GOOGLE_APPLICATION_CREDENTIALS_JSON
+                  valueFrom:
+                    secretKeyRef:
+                      name: big-ten-standings-secrets
+                      key: service-account-json

@@ -1,0 +1,26 @@
+name: Sync Big Ten Standings
+
+on:
+  schedule:
+    # GitHub Actions cron is always UTC. 09:00 UTC = 4:00 AM America/New_York
+    # during EST (winter). Basketball season runs entirely within EST, so no
+    # DST adjustment is needed for this schedule.
+    - cron: "0 9 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Run standings sync
+        env:
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+          GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+        run: ruby standings_sync.rb
