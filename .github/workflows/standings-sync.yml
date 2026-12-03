@@ -5,7 +5,11 @@ on:
     # GitHub Actions cron is always UTC. 09:00 UTC = 4:00 AM America/New_York
     # during EST (winter). Basketball season runs entirely within EST, so no
     # DST adjustment is needed for this schedule.
-    - cron: "0 9 * * *"
+    # Cron has no month *range* across Nov-Mar in one field that also wraps
+    # the year boundary, so this is split into two expressions: Nov-Dec, and
+    # Jan-Mar.
+    - cron: "0 9 * 11,12 *"
+    - cron: "0 9 * 1,2,3 *"
   workflow_dispatch: {}
 
 jobs:

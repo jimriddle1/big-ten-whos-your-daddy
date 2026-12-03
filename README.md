@@ -3,7 +3,8 @@
 Fetches current Big Ten men's basketball conference standings (rank, team,
 conference wins/losses) from ESPN's public API and writes them into a Google
 Sheet. Runs daily at 4am (America/New_York) via a scheduled GitHub Actions
-workflow — no servers or cluster required.
+workflow, November through March (the season), and stays quiet the rest of
+the year — no servers or cluster required.
 
 ## 1. Create a Google Cloud service account
 
