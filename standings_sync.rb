@@ -75,18 +75,33 @@ def sheets_service
   service
 end
 
+def last_updated_label
+  # Fixed EST offset rather than a named timezone: the season runs entirely
+  # within EST, so there's no DST to account for (see workflow comments).
+  et_now = Time.now.utc - (5 * 3600)
+  "#{et_now.strftime('%b %-d, %Y %-I:%M %p')} ET"
+end
+
 def write_standings(service, standings)
-  header = [['Rank', 'Team', 'Conf Wins', 'Conf Losses']]
-  rows = standings.each_with_index.map { |row, i| [i + 1, row[:team], row[:wins], row[:losses]] }
+  header = [['Rank', 'Team', 'Conf Wins', 'Conf Losses', 'Games Played']]
+  rows = standings.each_with_index.map do |row, i|
+    [i + 1, row[:team], row[:wins], row[:losses], row[:wins] + row[:losses]]
+  end
 
-  value_range = Google::Apis::SheetsV4::ValueRange.new(values: header + rows)
-
-  service.update_spreadsheet_value(
-    SPREADSHEET_ID,
-    "#{SHEET_NAME}!A1",
-    value_range,
-    value_input_option: 'RAW'
+  table_range = Google::Apis::SheetsV4::ValueRange.new(
+    range: "#{SHEET_NAME}!A1",
+    values: header + rows
   )
+  last_updated_range = Google::Apis::SheetsV4::ValueRange.new(
+    range: "#{SHEET_NAME}!G1",
+    values: [['Last updated', last_updated_label]]
+  )
+
+  request = Google::Apis::SheetsV4::BatchUpdateValuesRequest.new(
+    value_input_option: 'RAW',
+    data: [table_range, last_updated_range]
+  )
+  service.batch_update_values(SPREADSHEET_ID, request)
 end
 
 standings = fetch_standings
