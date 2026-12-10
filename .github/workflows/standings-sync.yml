@@ -1,19 +1,16 @@
 name: Sync Big Ten Standings
 
 on:
-  schedule:
-    # GitHub Actions cron is always UTC. 09:xx UTC = 4:xx AM America/New_York
-    # during EST (winter). Basketball season runs entirely within EST, so no
-    # DST adjustment is needed for this schedule.
-    # Cron has no month *range* across Nov-Mar in one field that also wraps
-    # the year boundary, so this is split into two expressions: Nov-Dec, and
-    # Jan-Mar.
-    # Minute is offset from :00 on purpose: GitHub's docs warn that scheduled
-    # workflows queued at the top of the hour are the most likely to be
-    # delayed, since that's when every other repo's cron jobs fire too.
-    - cron: "13 9 * 11,12 *"
-    - cron: "13 9 * 1,2,3 *"
-  workflow_dispatch: {}
+  # GitHub's own `schedule:` trigger has no timing SLA and was repeatedly
+  # firing 8-13+ hours late (deprioritized under platform load). An external
+  # cron service calls this via the GitHub API instead (see README), which
+  # isn't subject to that same low-priority queue.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even outside the Nov-Mar season"
+        type: boolean
+        default: false
 
 jobs:
   sync:
@@ -30,4 +27,5 @@ jobs:
         env:
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
           GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+          FORCE_RUN: ${{ inputs.force }}
         run: bundle exec ruby standings_sync.rb

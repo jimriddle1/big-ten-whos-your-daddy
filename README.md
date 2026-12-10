@@ -2,9 +2,9 @@
 
 Fetches current Big Ten men's basketball conference standings (rank, team,
 conference wins/losses) from ESPN's public API and writes them into a Google
-Sheet. Runs daily at 4am (America/New_York) via a scheduled GitHub Actions
-workflow, November through March (the season), and stays quiet the rest of
-the year — no servers or cluster required.
+Sheet. Triggered daily at 4am (America/New_York) by an external cron service
+calling the GitHub Actions API — no servers or cluster required. The script
+itself no-ops outside November–March, so it's safe to ping it year-round.
 
 ## 1. Create a Google Cloud service account
 
@@ -76,21 +76,46 @@ repository secret**. Add:
 - `GOOGLE_APPLICATION_CREDENTIALS_JSON` — paste the *entire contents* of
   `service-account-key.json` as the secret value.
 
-## 6. The workflow is already wired up
+## 6. Why this isn't a GitHub Actions `schedule:` trigger
 
-`.github/workflows/standings-sync.yml` runs on a cron schedule
-(`0 9 * * *` UTC = 4:00 AM America/New_York — basketball season is entirely
-within EST, so no DST adjustment needed) and reads the two secrets above.
-Nothing more to configure — it activates as soon as the workflow file is on
-the repo's default branch.
+It used to be. GitHub's built-in `schedule:` event has no timing SLA and
+was observed firing 8–13+ hours late on nearly every run (it's deprioritized
+under platform load — not an ESPN data-lag issue, confirmed by the data
+always being fresh whenever the job did eventually run). So the workflow
+now only listens for `workflow_dispatch`, and something external has to
+call that on a schedule instead.
 
-## 7. Test it on demand
+The script itself guards the season (skips cleanly outside Nov–Mar unless
+`FORCE_RUN=true`), so whatever pings it can just fire every day without
+knowing about basketball season at all.
 
-Don't wait for 4am — trigger it manually from the **Actions** tab on
-GitHub (select "Sync Big Ten Standings" > **Run workflow**), or:
+## 7. Wire up an external daily trigger
+
+1. Create a GitHub **fine-grained personal access token**: Settings (your
+   profile, not the repo) > Developer settings > Personal access tokens >
+   Fine-grained tokens > Generate new token. Scope it to **only this
+   repository**, and under permissions grant **Actions: Read and write**
+   only — nothing else. Set an expiration (e.g. 1 year) and note you'll
+   need to rotate it before then.
+2. Sign up free at a service like [cron-job.org](https://cron-job.org) and
+   create a job:
+   - **URL**: `https://api.github.com/repos/jimriddle1/big-ten-whos-your-daddy/actions/workflows/standings-sync.yml/dispatches`
+   - **Method**: POST
+   - **Headers**: `Authorization: Bearer <your token>`, `Accept:
+     application/vnd.github+json`, `Content-Type: application/json`
+   - **Body**: `{"ref":"main"}`
+   - **Schedule**: daily at 4:00 AM, timezone America/New_York
+3. Use the service's "test run" / "run now" feature, then check the
+   **Actions** tab on GitHub for a new run triggered by `workflow_dispatch`.
+
+## 8. Test it on demand yourself
+
+Trigger it manually from the **Actions** tab on GitHub (select "Sync Big
+Ten Standings" > **Run workflow** — check "force" if testing outside
+season), or:
 
 ```bash
-gh workflow run standings-sync.yml
+gh workflow run standings-sync.yml -f force=true
 gh run watch
 ```
 

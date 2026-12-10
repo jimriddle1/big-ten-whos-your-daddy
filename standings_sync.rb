@@ -14,6 +14,14 @@ ESPN_BIG_TEN_GROUP_ID = 7 # Big Ten, men's college basketball
 SPREADSHEET_ID = ENV.fetch('SPREADSHEET_ID')
 SHEET_NAME = ENV.fetch('SHEET_NAME', 'Standings')
 SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets'
+SEASON_MONTHS = [11, 12, 1, 2, 3].freeze
+
+# Runs year-round from an external trigger, so the season restriction lives
+# here rather than in that trigger's own schedule.
+if !SEASON_MONTHS.include?(Date.today.month) && ENV['FORCE_RUN'] != 'true'
+  puts "Outside the Nov-Mar season (today is #{Date.today}) - skipping. Set FORCE_RUN=true to override."
+  exit 0
+end
 
 # ESPN names a season by the year it ends, e.g. the 2026-27 season is "2027".
 def current_season_year(today = Date.today)
